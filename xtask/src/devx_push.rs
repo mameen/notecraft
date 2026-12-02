@@ -5,7 +5,6 @@
 //! gate. `cargo xtask pre-push` stays for anyone who wants the same full
 //! gate locally before pushing.
 
-use std::fs;
 use std::path::Path;
 use std::process::Command;
 
