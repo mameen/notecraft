@@ -73,9 +73,14 @@ One run:
   [macOS packaging guide](../packaging/OSX/README.md#signing-and-secret-handling).
   If Apple is still processing the DMG when the wait runs out, the job does not fail: it
   [ships the signed DMG without a stapled ticket](../packaging/OSX/README.md#resume-a-pending-notarization)
-  and adds a warning to the job summary. Nothing needs re-running; Gatekeeper finds the ticket
-  online once Apple accepts. If the job fails for another reason, re-run the failed job in the
-  original run: it checks the saved submissions and sends the same signed DMG again.
+  and adds a warning with the submission IDs to the job summary. Gatekeeper finds the ticket
+  online once Apple accepts, but no later workflow checks the verdict: look the IDs up with
+  `xcrun notarytool info` or `history`. If Apple rejects them, the published DMG never gets a
+  ticket; read the log with `xcrun notarytool log <id>`, correct the package and ship a new build.
+  If the job fails on a rejection, do the same: a re-run would fail on the same verdict. If it
+  fails for a retryable reason after saving the receipt, such as a lost connection, re-run the
+  failed job in the original run: it checks the saved submissions and sends the same signed DMG
+  again. A failure before the receipt was saved rebuilds and signs a new DMG on re-run.
 
 ## Versions
 
