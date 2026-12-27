@@ -1996,6 +1996,13 @@ enum WelcomeTask {
     Open(PathBuf),
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum WelcomeChoice {
+    GetNow,
+    Later,
+    ContinueWithout,
+}
+
 enum Dialog {
     /// Lock an unlocked section using the last saved data, only after explicit confirmation.
     LockSavedSection(section_locks::LockSaved),
@@ -2197,7 +2204,7 @@ enum Dialog {
         step: u8,
         level: String,
         format: PageFormat,
-        add_demo: bool,
+        welcome_choice: WelcomeChoice,
         existing: bool,
         welcome: WelcomeTask,
         error: Option<String>,
@@ -3284,7 +3291,7 @@ impl NoteCraftApp {
             step: 0,
             level,
             format: session.settings.global_format().0,
-            add_demo: !existing,
+            welcome_choice: if existing { WelcomeChoice::ContinueWithout } else { WelcomeChoice::GetNow },
             existing,
             welcome: WelcomeTask::None,
             error: None,
@@ -9209,7 +9216,7 @@ impl NoteCraftApp {
             ui.painter().rect_filled(rect, 4.0, on.row_hover);
         }
         let icon = egui::Rect::from_center_size(egui::pos2(rect.min.x + 14.0, rect.center().y), vec2(16.0, 16.0));
-        icons::coloured_svg("chat-multiple", include_bytes!("../assets/fluent/chat-multiple.svg"), on.text)
+        icons::coloured_svg("chat-multiple", include_bytes!(concat!(env!("NOTECRAFT_ASSETS"), "/shared/icons/fluent/chat-multiple.svg")), on.text)
             .fit_to_exact_size(vec2(16.0, 16.0))
             .paint_at(ui, icon);
         ui.painter().text(
@@ -15564,7 +15571,7 @@ impl NoteCraftApp {
         // A monochrome Fluent globe in the title bar's text colour, then the language's two-letter
         // code (the part before any dash, so "en-XA" shows "EN").
         let globe = egui::Rect::from_min_size(rect.left_top() + vec2(6.0, 4.0), vec2(16.0, 16.0));
-        crate::icons::coloured_svg("globe", include_bytes!("../assets/fluent/globe.svg"), tokens.band_text)
+        crate::icons::coloured_svg("globe", include_bytes!(concat!(env!("NOTECRAFT_ASSETS"), "/shared/icons/fluent/globe.svg")), tokens.band_text)
             .fit_to_exact_size(globe.size())
             .paint_at(ui, globe);
         let short = active_code.split('-').next().unwrap_or(&active_code).to_uppercase();
@@ -19296,7 +19303,7 @@ impl NoteCraftApp {
                     }
                 }
             }
-            Dialog::FirstUseWizard { step, level, format, add_demo, existing, welcome, error } => {
+            Dialog::FirstUseWizard { step, level, format, welcome_choice, existing, welcome, error } => {
                 let mut back = false;
                 let mut next = false;
                 let mut finish = false;
@@ -19385,20 +19392,21 @@ impl NoteCraftApp {
                                             ui.colored_label(self.tokens.warn, crate::tl_id!("ui.welcome_notebook_replace_warning"));
                                             ui.add_space(8.0);
                                         }
-                                        ui.radio_value(&mut *add_demo, true, crate::tl_id!("ui.welcome_notebook_add_yes"));
-                                        ui.radio_value(&mut *add_demo, false, crate::tl_id!("ui.welcome_notebook_add_no"));
+                                        ui.radio_value(welcome_choice, WelcomeChoice::GetNow, "Get the demo notebook now");
+                                        ui.radio_value(welcome_choice, WelcomeChoice::Later, "Choose later");
+                                        ui.radio_value(welcome_choice, WelcomeChoice::ContinueWithout, "Continue without it");
                                     }
                                     _ => {
                                         ui.label(backstage::diagnostics_level_name(level));
                                         ui.label(crate::i18n::format_message_id("ui.welcome_notebook_prompt_format", &[("format", format.label())]));
                                         ui.label(crate::tl_id!("ui.the_welcome_notebook"));
-                                        ui.strong(if *add_demo {
+                                        ui.strong(if *welcome_choice == WelcomeChoice::GetNow {
                                             if *existing {
                                                 crate::tl_id!("ui.welcome_notebook_update")
                                             } else {
                                                 crate::tl_id!("ui.welcome_notebook_add_yes")
                                             }
-                                        } else if *existing {
+                                        } else if *welcome_choice == WelcomeChoice::ContinueWithout && *existing {
                                             crate::tl_id!("ui.welcome_notebook_keep_mine")
                                         } else {
                                             crate::tl_id!("ui.welcome_notebook_add_no")
@@ -19452,7 +19460,7 @@ impl NoteCraftApp {
                     if *step == 3 {
                         // An empty value cannot match a SHA-256 digest. For a fresh install
                         // the setup must refuse any copy that arrives before the swap.
-                        *welcome = if !*add_demo {
+                        *welcome = if *welcome_choice != WelcomeChoice::GetNow {
                             WelcomeTask::None
                         } else if *existing {
                             match Self::welcome_notebook_manifest(&self.session.root().join(WELCOME_NOTEBOOK_DIR)) {
@@ -19478,7 +19486,7 @@ impl NoteCraftApp {
                     // on entering this step, including Back or Escape after a failed Finish.
                     let present = self.session.root().join(WELCOME_NOTEBOOK_DIR).try_exists().unwrap_or(true);
                     if present && (!*existing || error.is_some()) {
-                        *add_demo = false;
+                        *welcome_choice = WelcomeChoice::ContinueWithout;
                     }
                     *existing = present;
                     *welcome = WelcomeTask::None;

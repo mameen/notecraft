@@ -36,6 +36,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+mod assets_fetch;
 mod coverage;
 mod devx_push;
 mod devx_timing;
@@ -813,6 +814,8 @@ fn run_task(root: &Path, task: &str, options: &[String]) -> Result<(), String> {
         }
         "layers" => layers(root),
         "assets" => assets(root),
+        "assets-fetch" if options.is_empty() => assets_fetch::run(root),
+        "assets-fetch" => Err("usage: cargo xtask assets-fetch".into()),
         "language-count" if options.is_empty() => language_count::run(root),
         "language-count" => Err("usage: cargo xtask language-count".into()),
         "docs" => docs(root),

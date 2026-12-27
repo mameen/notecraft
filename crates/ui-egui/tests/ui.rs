@@ -4942,6 +4942,23 @@ fn first_use_wizard_close_button_skips_setup_without_installing_the_demo() {
 }
 
 #[test]
+fn first_use_wizard_offers_explicit_demo_download_choices() {
+    let t = TempDir::new("ui-welcome-wizard-choices");
+    let s = session(&t);
+    s.settings.set("ui_language", "en").expect("English UI setting");
+    s.settings.set("privacy_welcome_seen", "").expect("first use: the wizard opens");
+    let app = NoteCraftApp::new(s).with_welcome_notebook_setup(|_, _, _| Ok(None));
+    let mut h = harness(app, LIGHT);
+    for _ in 0..3 {
+        h.get_by_label("Next").click();
+        settle(&mut h);
+    }
+    assert!(h.query_by_label("Get the demo notebook now").is_some());
+    assert!(h.query_by_label("Choose later").is_some());
+    assert!(h.query_by_label("Continue without it").is_some());
+}
+
+#[test]
 fn welcome_notebook_update_prompt_keep_mine_asks_once_per_version() {
     let t = TempDir::new("ui-welcome-update-prompt");
     let s = session(&t);
@@ -19048,7 +19065,7 @@ fn a_box_widened_by_its_table_resizes_from_its_drawn_edge() {
 #[test]
 fn a_jpeg_xl_picture_is_drawn_in_the_page() {
     let _pixel_test = support::gui::pixel_test();
-    const TWO_COLOURS: &[u8] = include_bytes!("fixtures/two-colours.jxl");
+    const TWO_COLOURS: &[u8] = include_bytes!(concat!(env!("NOTECRAFT_ASSETS"), "/shared/fixtures/ui-egui/two-colours.jxl"));
     let (_t, mut app, s) = sample_app("ui-jpeg-xl");
     let md = s.md_page.to_string_lossy().to_string();
     std::fs::create_dir_all(s.md_page.join("assets")).expect("assets");
